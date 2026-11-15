@@ -7,7 +7,7 @@ dotenv.config();
 const FLASK_URL = process.env.FLASK_URL || "http://localhost:5001";
 
 /**
- * Runs the XGBoost model for one station on one date and stores the result.
+ * Runs the best model for one station on one date and stores the result.
  * The insert is an upsert on (station_id, prediction_date) so re-submitting a
  * date refreshes the existing row instead of appending a duplicate.
  */

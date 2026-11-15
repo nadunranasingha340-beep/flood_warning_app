@@ -62,11 +62,19 @@ export default function ActualVsPredictPage() {
 
   const chartData = useMemo(() => {
     if (!trend) return [];
-    return trend.points.map((p) => ({
-      ...p,
-      Actual: p.actual === null ? null : Number(p.actual.toFixed(3)),
-      Predicted: p.predicted === null ? null : Number(p.predicted.toFixed(3)),
-    }));
+    const sorted = trend.points
+      .sort((a, b) => {
+        if (a.bucket !== b.bucket) return a.bucket.localeCompare(b.bucket);
+        return (a.station_id ?? 0) - (b.station_id ?? 0);
+      });
+    return sorted.map((p) => {
+      return {
+        ...p,
+        category: `${p.bucket} · ${p.station_code}`,
+        Actual: p.actual === null ? null : Number(p.actual.toFixed(3)),
+        Predicted: p.predicted === null ? null : Number(p.predicted.toFixed(3)),
+      };
+    });
   }, [trend]);
 
   const ITEMS_PER_PAGE = 20;
@@ -185,12 +193,11 @@ export default function ActualVsPredictPage() {
               <LineChart data={chartData} margin={{ top: 10, right: 30, left: 10, bottom: 70 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
                 <XAxis
-                  dataKey="label"
+                  dataKey="category"
                   stroke="#94a3b8"
-                  fontSize={11}
+                  fontSize={10}
                   angle={-55}
                   textAnchor="end"
-                  interval="preserveStartEnd"
                   height={70}
                 />
                 <YAxis
@@ -205,16 +212,34 @@ export default function ActualVsPredictPage() {
                   }}
                 />
                 <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#0f172a',
-                    border: '1px solid #475569',
-                    borderRadius: '0.75rem',
-                    color: '#e2e8f0',
+                  content={({ active, payload }) => {
+                    if (!active || !payload || !payload.length) return null;
+                    const data = payload[0].payload ?? payload[0].data;
+                    const seriesColor = { Actual: '#34d399', Predicted: '#22d3ee' };
+                    return (
+                      <div className="p-3 bg-slate-800 border border-slate-700 rounded-xl shadow-xl text-sm min-w-[220px]">
+                        <div className="font-bold text-cyan-400 mb-2 border-b border-slate-700 pb-1">
+                          {data?.station_name || data?.station_code || 'Unknown'}
+                        </div>
+                        <div className="text-xs text-slate-400 mb-2">
+                          {data?.label}
+                        </div>
+                        {payload.map((entry) => (
+                          <div key={entry.dataKey} className="flex justify-between text-xs">
+                            <span className="text-slate-400">{entry.dataKey}</span>
+                            <span
+                              className="font-medium"
+                              style={{ color: seriesColor[entry.dataKey] }}
+                            >
+                              {entry.value === null || entry.value === undefined
+                                ? 'No data'
+                                : `${Number(entry.value).toFixed(3)} m`}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    );
                   }}
-                  labelStyle={{ color: '#e2e8f0', fontWeight: 'bold' }}
-                  formatter={(value, name) =>
-                    value === null || value === undefined ? 'No data' : [`${value} m`, name]
-                  }
                 />
                 <Legend wrapperStyle={{ color: '#cbd5e1', justifyContent: 'center' }} layout="horizontal" align="center" verticalAlign="top" />
                 <Line

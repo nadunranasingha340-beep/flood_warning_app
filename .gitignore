@@ -1,3 +1,4 @@
-.env,
-dist,
+.env
+dist
 venv
+node_modules
