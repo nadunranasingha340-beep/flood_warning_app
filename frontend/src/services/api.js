@@ -11,5 +11,6 @@ API.interceptors.request.use((config) => {
 });
 
 export const explainStation = (payload) => API.post('/explain-station', payload);
+export const resetData = () => API.delete('/reset-data');
 
 export default API;

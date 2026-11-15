@@ -111,6 +111,20 @@ export const explainPrediction = async (req, res) => {
     }
 };
 
+export const resetData = async (req, res) => {
+    try {
+        const predictionResult = db.prepare("DELETE FROM predictions_log").run();
+        const telemetryResult = db.prepare("DELETE FROM station_telemetry").run();
+        res.json({
+            message: "All prediction logs and telemetry data cleared",
+            deleted_predictions: predictionResult.changes,
+            deleted_telemetry: telemetryResult.changes,
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+};
+
 export const getExplainabilityData = async (req, res) => {
   try {
     const flaskRes = await axios.get(`${FLASK_URL}/explainability`, { timeout: 10000 });

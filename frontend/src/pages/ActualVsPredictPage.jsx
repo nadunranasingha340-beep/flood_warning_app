@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import API from '../services/api';
+import API, { resetData } from '../services/api';
 import {
   ResponsiveContainer,
   LineChart,
@@ -40,6 +40,9 @@ export default function ActualVsPredictPage() {
   const [trend, setTrend] = useState(null);
   const [trendLoading, setTrendLoading] = useState(true);
   const [selected, setSelected] = useState([]); // empty = all stations
+  const [fromDate, setFromDate] = useState('');
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
 
   useEffect(() => {
     API.get('/predictions-comparison')
@@ -57,17 +60,57 @@ export default function ActualVsPredictPage() {
       .finally(() => setTrendLoading(false));
   }, [range, selected]);
 
+  useEffect(() => {
+    if (range === 'daily' && !fromDate) {
+      const sevenDaysAgo = new Date();
+      sevenDaysAgo.setUTCDate(sevenDaysAgo.getUTCDate() - 7);
+      setFromDate(sevenDaysAgo.toISOString().slice(0, 10));
+    } else if (range !== 'daily') {
+      setFromDate('');
+    }
+  }, [range]);
+
+  const handleReset = async () => {
+    setConfirmResetOpen(false);
+    setResetLoading(true);
+    try {
+      const res = await resetData();
+      setData([]);
+      setFromDate('');
+      window.alert(`Data cleared: ${res.data.deleted_predictions} predictions, ${res.data.deleted_telemetry} telemetry records removed.`);
+    } catch (err) {
+      window.alert(`Reset failed: ${err.response?.data?.error || err.message}`);
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
   const stationOptions = trend?.stations ?? [];
   const allSelected = selected.length === 0 || selected.length === stationOptions.length;
 
   const chartData = useMemo(() => {
     if (!trend) return [];
-    const sorted = trend.points
+    let points = trend.points
       .sort((a, b) => {
         if (a.bucket !== b.bucket) return a.bucket.localeCompare(b.bucket);
         return (a.station_id ?? 0) - (b.station_id ?? 0);
       });
-    return sorted.map((p) => {
+    if (fromDate) {
+      const filtered = points.filter((p) => p.bucket && p.bucket >= fromDate);
+      if (filtered.length > 0) {
+        points = filtered;
+      } else {
+        // No data in range: show the most recent available points
+        const latestBucket = points[points.length - 1]?.bucket;
+        if (latestBucket) {
+          const cutoff = new Date(`${latestBucket}T00:00:00Z`);
+          cutoff.setUTCDate(cutoff.getUTCDate() - 6);
+          const cutoffStr = cutoff.toISOString().slice(0, 10);
+          points = points.filter((p) => p.bucket && p.bucket >= cutoffStr);
+        }
+      }
+    }
+    return points.map((p) => {
       return {
         ...p,
         category: `${p.bucket} · ${p.station_code}`,
@@ -75,7 +118,7 @@ export default function ActualVsPredictPage() {
         Predicted: p.predicted === null ? null : Number(p.predicted.toFixed(3)),
       };
     });
-  }, [trend]);
+  }, [trend, fromDate]);
 
   const ITEMS_PER_PAGE = 20;
   const [tablePage, setTablePage] = useState(1);
@@ -149,8 +192,8 @@ export default function ActualVsPredictPage() {
         <div>
           <span className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
             Stations
-            {!allSelected && <span className="text-cyan-400 normal-case ml-2">(filtered)</span>}
           </span>
+          {!allSelected && <span className="text-cyan-400 normal-case ml-2">(filtered)</span>}
           <select
             value={allSelected ? 'all' : selected.join(',')}
             onChange={(e) => {
@@ -171,12 +214,70 @@ export default function ActualVsPredictPage() {
             ))}
           </select>
         </div>
+
+        <div>
+          <span className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+            From Date
+          </span>
+          <input
+            type="date"
+            value={fromDate}
+            onChange={(e) => setFromDate(e.target.value)}
+            className="bg-slate-900 border border-slate-700 text-slate-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+          />
+          {fromDate && (
+            <button
+              onClick={() => setFromDate('')}
+              className="ml-2 px-3 py-1.5 rounded-xl text-sm font-bold text-slate-400 hover:text-white hover:bg-red-500/20 transition"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+
+        <div>
+          <button
+            onClick={() => setConfirmResetOpen(true)}
+            className="bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 px-3 py-1.5 rounded-xl text-sm font-bold transition"
+          >
+            ⚠ Reset All Data
+          </button>
+        </div>
       </div>
+
+      {/* Confirmation Modal */}
+      {confirmResetOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setConfirmResetOpen(false)} />
+          <div className="bg-slate-800 border border-red-500/50 rounded-2xl p-6 shadow-2xl w-full max-w-sm relative z-10">
+            <h3 className="text-lg font-bold text-red-400 mb-2">⚠ Confirm Data Reset</h3>
+            <p className="text-slate-200 mb-6">
+              This will permanently delete ALL prediction logs and station telemetry data. This action cannot be undone.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setConfirmResetOpen(false)}
+                className="px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-700 transition"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleReset}
+                disabled={resetLoading}
+                className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 transition"
+              >
+                {resetLoading ? 'Resetting...' : 'Reset All Data'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Historical Trend Chart */}
       <div className="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-xl mb-8">
         <h3 className="text-lg font-bold text-cyan-300 mb-4">
           Historical Trend Comparison &middot; {RANGES.find((r) => r.key === range)?.label}
+          {fromDate && <span className="text-xs text-slate-400 ml-2">(from {fromDate})</span>}
         </h3>
 
         {trendLoading ? (

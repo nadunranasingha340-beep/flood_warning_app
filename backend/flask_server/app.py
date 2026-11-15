@@ -91,7 +91,7 @@ def explain():
 
         # Compute SHAP values
         shap_values = explainer.shap_values(X)
-        base_value = float(explainer.expected_value)
+        base_value = float(np.squeeze(explainer.expected_value))
 
         # XGBoost regression returns a single array (not a list)
         if isinstance(shap_values, list):
@@ -99,17 +99,19 @@ def explain():
 
         # Build contribution list
         contributions = []
+        shap_arr = np.atleast_2d(shap_values)
         for i, feat in enumerate(feature_list):
             contributions.append({
                 "feature": feat,
-                "shap_value": float(shap_values[0][i]),
-                "feature_value": float(input_df.iloc[0][i]) if not pd.isna(input_df.iloc[0][i]) else None,
+                "shap_value": float(shap_arr[0][i]),
+                "feature_value": float(input_df.iloc[0, i]) if not pd.isna(input_df.iloc[0, i]) else None,
             })
 
         # Sort by absolute SHAP value (most influential first)
         contributions.sort(key=lambda x: abs(x["shap_value"]), reverse=True)
 
-        pred = float(model.predict(X)[0])
+        pred_raw = model.predict(X)[0]
+        pred = float(pred_raw) if not pd.isna(pred_raw) else None
 
         return jsonify({
             "base_value": base_value,

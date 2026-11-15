@@ -1,5 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import API from '../services/api';
+
+const forecastFor = (predictionDate) => {
+  const d = new Date(`${String(predictionDate).split('T')[0]}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
 
 export default function PredictionsPage() {
   const [stations, setStations] = useState([]);
@@ -33,8 +39,10 @@ export default function PredictionsPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {stations.map(st => {
-          // Find latest prediction for this station
-          const latestPred = predictions.find(p => p.station_name === st.station_name);
+          // Find latest prediction for this station (most recent prediction_date)
+          const stationPreds = predictions.filter(p => p.station_name === st.station_name);
+          stationPreds.sort((a, b) => new Date(b.prediction_date) - new Date(a.prediction_date));
+          const latestPred = stationPreds[0];
 
           return (
             <div key={st.id} className="bg-slate-800 border border-slate-700 p-6 rounded-2xl shadow-xl">
@@ -53,8 +61,12 @@ export default function PredictionsPage() {
 
               <div className="bg-slate-900/60 p-4 rounded-xl border border-slate-700/50 space-y-2 mt-4">
                 <div className="flex justify-between text-sm">
-                  <span className="text-slate-400">Target Date:</span>
-                  <span className="font-semibold">{latestPred ? latestPred.prediction_date.split('T')[0] : 'N/A'}</span>
+                  <span className="text-slate-400">Prediction Made:</span>
+                  <span className="font-semibold text-slate-300">{latestPred ? latestPred.prediction_date.split('T')[0] : 'N/A'}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-slate-400">Forecast For:</span>
+                  <span className="font-semibold text-cyan-300">{latestPred ? forecastFor(latestPred.prediction_date) : 'N/A'}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-slate-400">Predicted Water Level:</span>
