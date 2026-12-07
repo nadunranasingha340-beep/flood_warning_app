@@ -1,0 +1,36 @@
+{
+  "cv_strategy": "TimeSeriesSplit(n_splits=5)",
+  "scoring": "neg_root_mean_squared_error",
+  "random_forest": {
+    "n_iter": 30,
+    "best_cv_rmse": 0.1775,
+    "best_params": {
+      "bootstrap": true,
+      "max_depth": 9,
+      "max_features": 0.7,
+      "min_samples_leaf": 3,
+      "min_samples_split": 5,
+      "n_estimators": 654
+    },
+    "tuning_time_sec": 297.7
+  },
+  "xgboost": {
+    "n_iter": 40,
+    "best_cv_rmse": 0.1847,
+    "best_params": {
+      "colsample_bytree": 0.7546941385202149,
+      "gamma": 0.46836499436836726,
+      "learning_rate": 0.029252932180439055,
+      "max_depth": 6,
+      "min_child_weight": 9,
+      "n_estimators": 772,
+      "reg_alpha": 0.20907162073771368,
+      "reg_lambda": 1.8536199345689146,
+      "subsample": 0.8783137597380328
+    },
+    "tuning_time_sec": 61.7
+  },
+  "linear_regression": {
+    "note": "No meaningful hyperparameters \u2014 uses default OLS."
+  }
+}

@@ -1,0 +1,5 @@
+,elevation,rainfall_mm,water_level_m,soil_moisture
+elevation,,,,
+rainfall_mm,,1.0,0.6676577664338538,0.32675727126444615
+water_level_m,,0.6676577664338538,1.0,0.5943464224491194
+soil_moisture,,0.32675727126444615,0.5943464224491194,1.0
